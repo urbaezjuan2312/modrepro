@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fondo"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/volver"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/fondo_boton"
+            android:contentDescription="Volver"
+            android:padding="18dp"
+            android:rotation="180"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_next"
+            android:tint="@color/texto" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="20dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Limpieza"
+                android:textColor="@color/texto"
+                android:textSize="28sp"
+                android:fontFamily="sans-serif-medium" />
+
+            <TextView
+                android:id="@+id/ram"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/texto3"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/liberar"
+            android:layout_width="wrap_content"
+            android:layout_height="56dp"
+            android:background="@drawable/fondo_boton_acento"
+            android:paddingLeft="24dp"
+            android:paddingRight="24dp"
+            android:text="Cerrar apps de fondo"
+            android:textAllCaps="false"
+            android:textColor="@color/fondo"
+            android:textSize="16sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <Button
+            android:id="@+id/animaciones"
+            android:layout_width="wrap_content"
+            android:layout_height="56dp"
+            android:layout_marginLeft="12dp"
+            android:background="@drawable/fondo_boton"
+            android:paddingLeft="24dp"
+            android:paddingRight="24dp"
+            android:text="Quitar animaciones"
+            android:textAllCaps="false"
+            android:textColor="@color/texto"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/resumen"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="Cargando apps…"
+        android:textColor="@color/texto2"
+        android:textSize="16sp" />
+
+    <ListView
+        android:id="@+id/lista"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="10dp"
+        android:listSelector="@android:color/transparent" />
+</LinearLayout>

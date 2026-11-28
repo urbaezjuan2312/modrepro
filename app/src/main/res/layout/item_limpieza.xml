@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/fondo_tarjeta_chica"
+    android:gravity="center_vertical"
+    android:minHeight="84dp"
+    android:orientation="horizontal"
+    android:paddingBottom="10dp"
+    android:paddingLeft="18dp"
+    android:paddingRight="14dp"
+    android:paddingTop="10dp">
+
+    <ImageView
+        android:id="@+id/icono"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginRight="18dp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/nombre"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:textColor="@color/texto"
+            android:textSize="19sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:id="@+id/motivo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="@color/texto3"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/etiqueta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium" />
+
+    <Button
+        android:id="@+id/accion"
+        android:layout_width="150dp"
+        android:layout_height="56dp"
+        android:background="@drawable/fondo_boton"
+        android:focusable="false"
+        android:textAllCaps="false"
+        android:textColor="@color/texto"
+        android:textSize="16sp" />
+</LinearLayout>

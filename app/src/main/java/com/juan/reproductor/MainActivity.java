@@ -439,16 +439,17 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
     // ---------- Ajustes y primera vez ----------
 
     private void menuAjustes() {
-        String[] op = {"Cambiar mi nombre", "Permiso para ver lo que suena", "Adaptador OBD2",
+        String[] op = {"Limpieza: acelerar el reproductor", "Cambiar mi nombre", "Permiso para ver lo que suena", "Adaptador OBD2",
                 "Elegir pantalla de inicio (volver a la de fábrica)", "Ajustes de Android"};
         new AlertDialog.Builder(this)
                 .setTitle("Inicio Auto")
                 .setItems(op, (d, w) -> {
                     switch (w) {
-                        case 0: pedirNombre(); break;
-                        case 1: pedirAccesoMusica(); break;
-                        case 2: elegirAdaptador(); break;
-                        case 3:
+                        case 0: startActivity(new Intent(this, LimpiezaActivity.class)); break;
+                        case 1: pedirNombre(); break;
+                        case 2: pedirAccesoMusica(); break;
+                        case 3: elegirAdaptador(); break;
+                        case 4:
                             if (!Apps.lanzar(this, new Intent(Settings.ACTION_HOME_SETTINGS)))
                                 Apps.lanzar(this, new Intent(Settings.ACTION_SETTINGS));
                             break;

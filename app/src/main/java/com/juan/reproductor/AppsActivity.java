@@ -54,11 +54,7 @@ public class AppsActivity extends Activity {
         if (elegir) {
             ajustes.setVisibility(View.GONE);
         } else {
-            ajustes.setOnClickListener(v -> {
-                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:" + getPackageName()));
-                Apps.lanzar(this, i);
-            });
+            ajustes.setOnClickListener(v -> startActivity(new Intent(this, LimpiezaActivity.class)));
         }
 
         GridView rejilla = findViewById(R.id.rejilla);

@@ -12,6 +12,7 @@
     <color name="acento">#5B9BFF</color>
     <color name="acento_pulsado">#3F7FE0</color>
     <color name="verde">#7EE2A8</color>
+    <color name="rojo">#FF9A8A</color>
     <color name="ambar">#F5C26B</color>
     <color name="portada">#233047</color>
 </resources>

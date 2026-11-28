@@ -40,7 +40,7 @@
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:background="@drawable/fondo_boton"
-            android:contentDescription="Ajustes de Inicio Auto"
+            android:contentDescription="Limpieza"
             android:padding="18dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_settings"

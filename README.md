@@ -10,6 +10,7 @@ Pantalla de inicio (launcher) ligera para el reproductor Android del carro
 - Datos del carro por OBD2 con un adaptador ELM327 Bluetooth: velocidad, consumo, temperatura del motor, batería y RPM.
 - Botones grandes: Navegar, Música, Radio, Teléfono, CarPlay/Android Auto, OBD2 y Apps.
 - Cajón con todas las apps.
+- **Limpieza:** te dice qué apps sobran y te lleva a desactivarlas, cierra apps de fondo y quita animaciones. Se abre con el engranaje del cajón de Apps o manteniendo pulsada la hora.
 
 ## Cómo se usa
 
