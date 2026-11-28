@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fondo"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/volver"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/fondo_boton"
+            android:contentDescription="Volver"
+            android:padding="18dp"
+            android:rotation="180"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_next"
+            android:tint="@color/texto" />
+
+        <TextView
+            android:id="@+id/titulo_apps"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="20dp"
+            android:layout_weight="1"
+            android:text="Aplicaciones"
+            android:textColor="@color/texto"
+            android:textSize="28sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <ImageButton
+            android:id="@+id/ajustes"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/fondo_boton"
+            android:contentDescription="Ajustes de Inicio Auto"
+            android:padding="18dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_settings"
+            android:tint="@color/texto" />
+    </LinearLayout>
+
+    <GridView
+        android:id="@+id/rejilla"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="16dp"
+        android:layout_weight="1"
+        android:columnWidth="150dp"
+        android:horizontalSpacing="12dp"
+        android:listSelector="@android:color/transparent"
+        android:numColumns="auto_fit"
+        android:stretchMode="columnWidth"
+        android:verticalSpacing="12dp" />
+</LinearLayout>

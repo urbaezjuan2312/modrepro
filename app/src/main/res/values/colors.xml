@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#0A0C10</color>
+    <color name="tarjeta">#151A21</color>
+    <color name="casilla">#1E242E</color>
+    <color name="boton">#222935</color>
+    <color name="boton_pulsado">#2E3746</color>
+    <color name="borde">#262D38</color>
+    <color name="texto">#F2F4F7</color>
+    <color name="texto2">#C9D0DA</color>
+    <color name="texto3">#A7B0BE</color>
+    <color name="acento">#5B9BFF</color>
+    <color name="acento_pulsado">#3F7FE0</color>
+    <color name="verde">#7EE2A8</color>
+    <color name="ambar">#F5C26B</color>
+    <color name="portada">#233047</color>
+</resources>

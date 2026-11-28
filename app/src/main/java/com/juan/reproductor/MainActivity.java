@@ -1,0 +1,502 @@
+package com.juan.reproductor;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.format.DateFormat;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente, Clima.Oyente {
+    private static final Locale ES = new Locale("es");
+    private static final int PEDIR_APP = 10;
+    private static final int PEDIR_PERMISOS = 11;
+
+    // Botones de abajo: clave, texto, icono
+    private static final String[][] BOTONES = {
+            {"navegar", "Navegar"}, {"musica", "Música"}, {"radio", "Radio"},
+            {"telefono", "Teléfono"}, {"carplay", "CarPlay / AA"}, {"obd", "OBD2"}, {"apps", "Apps"}};
+    private static final int[] ICONOS = {
+            R.drawable.ic_nav, R.drawable.ic_music, R.drawable.ic_radio, R.drawable.ic_phone,
+            R.drawable.ic_mirror, R.drawable.ic_gauge, R.drawable.ic_apps};
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private Prefs prefs;
+    private Musica musica;
+    private Obd obd;
+    private Clima clima;
+    private String botonEligiendo;
+
+    private TextView saludo, hora, fecha, temperatura, climaTxt, fuente, titulo, artista, tiempo, duracion;
+    private TextView estadoObd, velocidad, consumo, tituloConsumo, motor, bateria, rpm;
+    private ImageView iconoClima, portada, portadaIcono;
+    private ImageButton reproducir;
+    private ProgressBar progreso;
+    private View puntoObd;
+    private int ultimoMinuto = -1;
+
+    private final Runnable tic = new Runnable() {
+        @Override
+        public void run() {
+            Calendar c = Calendar.getInstance();
+            int min = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+            if (min != ultimoMinuto) {
+                ultimoMinuto = min;
+                pintarHora(c);
+                if (c.get(Calendar.MINUTE) % 30 == 0) clima.actualizar(MainActivity.this, false);
+            }
+            pintarProgreso();
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setContentView(R.layout.activity_main);
+        prefs = new Prefs(this);
+        musica = new Musica(this, this);
+        obd = new Obd(prefs, this);
+        clima = new Clima(this, prefs);
+
+        saludo = findViewById(R.id.saludo);
+        hora = findViewById(R.id.hora);
+        fecha = findViewById(R.id.fecha);
+        temperatura = findViewById(R.id.temperatura);
+        climaTxt = findViewById(R.id.clima);
+        iconoClima = findViewById(R.id.icono_clima);
+        fuente = findViewById(R.id.fuente);
+        titulo = findViewById(R.id.titulo);
+        artista = findViewById(R.id.artista);
+        tiempo = findViewById(R.id.tiempo);
+        duracion = findViewById(R.id.duracion);
+        portada = findViewById(R.id.portada);
+        portadaIcono = findViewById(R.id.portada_icono);
+        progreso = findViewById(R.id.progreso);
+        reproducir = findViewById(R.id.reproducir);
+        estadoObd = findViewById(R.id.estado_obd);
+        puntoObd = findViewById(R.id.punto_obd);
+        velocidad = findViewById(R.id.velocidad);
+        consumo = findViewById(R.id.consumo);
+        tituloConsumo = findViewById(R.id.titulo_consumo);
+        motor = findViewById(R.id.motor);
+        bateria = findViewById(R.id.bateria);
+        rpm = findViewById(R.id.rpm);
+
+        reproducir.setOnClickListener(v -> {
+            if (musica.hay()) musica.playPausa(); else abrirMusica();
+        });
+        findViewById(R.id.siguiente).setOnClickListener(v -> musica.siguiente());
+        findViewById(R.id.anterior).setOnClickListener(v -> musica.anterior());
+        findViewById(R.id.tarjeta_musica).setOnClickListener(v -> {
+            if (!musica.tienePermiso()) pedirAccesoMusica(); else abrirMusica();
+        });
+        findViewById(R.id.tarjeta_hora).setOnLongClickListener(v -> { menuAjustes(); return true; });
+        findViewById(R.id.fila_clima).setOnClickListener(v -> clima.actualizar(this, true));
+        findViewById(R.id.tarjeta_obd).setOnClickListener(v -> pulsar("obd"));
+        findViewById(R.id.tarjeta_obd).setOnLongClickListener(v -> { elegirAdaptador(); return true; });
+
+        crearDock();
+        primeraVez();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ultimoMinuto = -1;
+        h.post(tic);
+        musica.iniciar();
+        clima.actualizar(this, false);
+        obd.iniciar();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        h.removeCallbacks(tic);
+        musica.detener();
+        obd.detener();
+        puntoObd.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onBackPressed() {
+        // Es la pantalla de inicio: atrás no hace nada.
+    }
+
+    // ---------- Hora ----------
+
+    private void pintarHora(Calendar c) {
+        boolean h24 = DateFormat.is24HourFormat(this);
+        hora.setText(new SimpleDateFormat(h24 ? "H:mm" : "h:mm", ES).format(c.getTime()));
+        String f = new SimpleDateFormat("EEEE, d 'de' MMMM", ES).format(c.getTime());
+        fecha.setText(f);
+        int hh = c.get(Calendar.HOUR_OF_DAY);
+        String s = hh < 6 ? "Buenas noches" : hh < 12 ? "Buenos días" : hh < 20 ? "Buenas tardes" : "Buenas noches";
+        String n = prefs.nombre();
+        saludo.setText(n.isEmpty() ? s : s + ", " + n);
+    }
+
+    // ---------- Clima ----------
+
+    @Override
+    public void clima(int temp, int codigo) {
+        temperatura.setText(temp + "°");
+        climaTxt.setText(Clima.descripcion(codigo));
+        iconoClima.setImageResource(Clima.icono(codigo));
+    }
+
+    @Override
+    public void sinClima(String motivo) {
+        temperatura.setText("--°");
+        climaTxt.setText(motivo);
+    }
+
+    // ---------- Música ----------
+
+    @Override
+    public void cambio() {
+        if (!musica.tienePermiso()) {
+            titulo.setText("Ver lo que suena");
+            artista.setText("Toca aquí para dar permiso");
+            fuente.setText("");
+            mostrarPortada(null);
+            reproducir.setImageResource(R.drawable.ic_play);
+            progreso.setProgress(0);
+            tiempo.setText("");
+            duracion.setText("");
+            return;
+        }
+        if (!musica.hay()) {
+            titulo.setText("Nada sonando");
+            artista.setText("Toca aquí para abrir la música");
+            fuente.setText("");
+            mostrarPortada(null);
+            reproducir.setImageResource(R.drawable.ic_play);
+            progreso.setProgress(0);
+            tiempo.setText("");
+            duracion.setText("");
+            return;
+        }
+        String t = musica.titulo();
+        String a = musica.artista();
+        titulo.setText(t == null || t.isEmpty() ? "Sin título" : t);
+        artista.setText(a == null ? "" : a);
+        fuente.setText(Apps.nombreDe(this, musica.paquete()));
+        mostrarPortada(musica.portada());
+        reproducir.setImageResource(musica.sonando() ? R.drawable.ic_pause : R.drawable.ic_play);
+        pintarProgreso();
+    }
+
+    private void mostrarPortada(Bitmap bm) {
+        if (bm == null) {
+            portada.setImageDrawable(null);
+            portada.setVisibility(View.GONE);
+            portadaIcono.setVisibility(View.VISIBLE);
+        } else {
+            portada.setImageBitmap(bm);
+            portada.setVisibility(View.VISIBLE);
+            portadaIcono.setVisibility(View.GONE);
+        }
+    }
+
+    private void pintarProgreso() {
+        if (musica == null || !musica.hay()) return;
+        long d = musica.duracion();
+        long p = musica.posicion();
+        if (d > 0) {
+            progreso.setProgress((int) (p * 1000 / d));
+            tiempo.setText(mmss(p));
+            duracion.setText(mmss(d));
+        } else {
+            progreso.setProgress(0);
+            tiempo.setText("");
+            duracion.setText("");
+        }
+    }
+
+    private static String mmss(long ms) {
+        long s = ms / 1000;
+        return String.format(Locale.US, "%d:%02d", s / 60, s % 60);
+    }
+
+    private void abrirMusica() {
+        if (musica.hay() && Apps.abrir(this, musica.paquete())) return;
+        pulsar("musica");
+    }
+
+    private void pedirAccesoMusica() {
+        new AlertDialog.Builder(this)
+                .setTitle("Ver lo que suena")
+                .setMessage("Para mostrar la canción y controlar la música, Android pide que actives "
+                        + "\"Inicio Auto\" en Acceso a notificaciones. Solo se usa para la música.")
+                .setPositiveButton("Abrir ajustes", (d, w) -> {
+                    if (!Apps.lanzar(this, new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")))
+                        Apps.lanzar(this, new Intent(Settings.ACTION_SETTINGS));
+                })
+                .setNegativeButton("Ahora no", null)
+                .show();
+    }
+
+    // ---------- OBD2 ----------
+
+    @Override
+    public void estado(String texto, boolean conectado) {
+        estadoObd.setText(texto);
+        estadoObd.setTextColor(getColor(conectado ? R.color.verde : R.color.texto3));
+        puntoObd.setVisibility(conectado ? View.VISIBLE : View.GONE);
+        if (!conectado) {
+            velocidad.setText("--");
+            consumo.setText("--");
+            motor.setText("--");
+            bateria.setText("--");
+            rpm.setText("--");
+        }
+    }
+
+    @Override
+    public void datos(Obd.Datos d) {
+        velocidad.setText(d.velocidad >= 0 ? String.valueOf(d.velocidad) : "--");
+        rpm.setText(d.rpm >= 0 ? String.valueOf(d.rpm) : "--");
+        if (d.motor != Integer.MIN_VALUE) valor(motor, String.valueOf(d.motor), "°C"); else motor.setText("--");
+        if (d.voltaje > 0) valor(bateria, String.format(ES, "%.1f", d.voltaje), "V"); else bateria.setText("--");
+        if (d.litrosHora < 0) {
+            consumo.setText("--");
+        } else if (d.velocidad > 5) {
+            tituloConsumo.setText("Consumo");
+            valor(consumo, String.format(ES, "%.1f", d.litrosHora / d.velocidad * 100.0), "L/100");
+        } else {
+            tituloConsumo.setText("Consumo parado");
+            valor(consumo, String.format(ES, "%.1f", d.litrosHora), "L/h");
+        }
+    }
+
+    private void valor(TextView tv, String numero, String unidad) {
+        SpannableString s = new SpannableString(numero + " " + unidad);
+        int i = numero.length() + 1;
+        s.setSpan(new RelativeSizeSpan(0.58f), i, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(getColor(R.color.texto3)), i, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tv.setText(s);
+    }
+
+    private void elegirAdaptador() {
+        BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
+        if (bt == null) { Apps.aviso(this, "Este equipo no tiene Bluetooth"); return; }
+        final List<String> nombres = new ArrayList<>();
+        final List<String> dirs = new ArrayList<>();
+        nombres.add("Buscar solo (nombres con OBD, ELM, Vgate…)");
+        dirs.add("");
+        try {
+            for (BluetoothDevice d : bt.getBondedDevices()) {
+                nombres.add((d.getName() == null ? "Sin nombre" : d.getName()) + "  ·  " + d.getAddress());
+                dirs.add(d.getAddress());
+            }
+        } catch (SecurityException ignored) {}
+        nombres.add(prefs.obdActivo() ? "Apagar OBD2 en el inicio" : "Encender OBD2 en el inicio");
+        dirs.add(null);
+        new AlertDialog.Builder(this)
+                .setTitle("Adaptador OBD2 (emparejado antes por Bluetooth)")
+                .setItems(nombres.toArray(new String[0]), (dlg, w) -> {
+                    String dir = dirs.get(w);
+                    obd.detener();
+                    if (dir == null) prefs.obdActivo(!prefs.obdActivo());
+                    else { prefs.obd(dir); prefs.obdActivo(true); }
+                    obd.iniciar();
+                })
+                .show();
+    }
+
+    // ---------- Botones de abajo ----------
+
+    private void crearDock() {
+        LinearLayout dock = findViewById(R.id.dock);
+        float dp = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < BOTONES.length; i++) {
+            final String clave = BOTONES[i][0];
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setBackgroundResource(i == 0 ? R.drawable.fondo_dock_activo : R.drawable.fondo_dock_item);
+            item.setClickable(true);
+            item.setContentDescription(BOTONES[i][1]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int) (84 * dp), 1f);
+            lp.leftMargin = lp.rightMargin = (int) (4 * dp);
+            item.setLayoutParams(lp);
+
+            int color = i == 0 ? getColor(R.color.fondo) : getColor(R.color.texto);
+            ImageView ic = new ImageView(this);
+            ic.setImageResource(ICONOS[i]);
+            ic.setColorFilter(color);
+            item.addView(ic, new LinearLayout.LayoutParams((int) (30 * dp), (int) (30 * dp)));
+
+            TextView tv = new TextView(this);
+            tv.setText(BOTONES[i][1]);
+            tv.setTextColor(color);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            tv.setSingleLine(true);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = (int) (6 * dp);
+            item.addView(tv, tlp);
+
+            item.setOnClickListener(v -> pulsar(clave));
+            item.setOnLongClickListener(v -> {
+                if (clave.equals("apps")) menuAjustes(); else elegirApp(clave, true);
+                return true;
+            });
+            dock.addView(item);
+        }
+    }
+
+    private void pulsar(String clave) {
+        if (clave.equals("apps")) {
+            startActivity(new Intent(this, AppsActivity.class));
+            return;
+        }
+        if (Apps.abrir(this, prefs.boton(clave))) return;
+        String p = null;
+        switch (clave) {
+            case "navegar":
+                p = Apps.primeraInstalada(this, Apps.NAVEGAR);
+                if (p == null && Apps.abrirMapa(this)) return;
+                break;
+            case "musica":
+                p = Apps.primeraInstalada(this, Apps.MUSICA);
+                if (p == null) p = Apps.buscarPorPista(this, Apps.PISTAS_MUSICA);
+                if (p == null && Apps.abrirMusicaGenerica(this)) return;
+                break;
+            case "radio":
+                p = Apps.buscarPorPista(this, Apps.PISTAS_RADIO);
+                break;
+            case "telefono":
+                p = Apps.buscarPorPista(this, Apps.PISTAS_TELEFONO);
+                if (p == null && Apps.abrirMarcador(this)) return;
+                break;
+            case "carplay":
+                p = Apps.primeraInstalada(this, Apps.CARPLAY);
+                if (p == null) p = Apps.buscarPorPista(this, Apps.PISTAS_CARPLAY);
+                break;
+            case "obd":
+                p = Apps.primeraInstalada(this, Apps.OBD);
+                break;
+        }
+        if (p != null && Apps.abrir(this, p)) return;
+        elegirApp(clave, false);
+    }
+
+    private void elegirApp(String clave, boolean cambiar) {
+        botonEligiendo = clave;
+        String texto = clave;
+        for (String[] b : BOTONES) if (b[0].equals(clave)) texto = b[1];
+        if (!cambiar) Apps.aviso(this, "No encontré una app para \"" + texto + "\". Elige cuál abre este botón.");
+        Intent i = new Intent(this, AppsActivity.class)
+                .putExtra(AppsActivity.EXTRA_ELEGIR, true)
+                .putExtra(AppsActivity.EXTRA_TITULO, "¿Qué app abre \"" + texto + "\"?");
+        startActivityForResult(i, PEDIR_APP);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == PEDIR_APP && res == RESULT_OK && data != null && botonEligiendo != null) {
+            String destino = data.getStringExtra(AppsActivity.RESULTADO);
+            prefs.boton(botonEligiendo, destino);
+            Apps.aviso(this, "Listo. Mantén pulsado el botón para cambiarlo.");
+            Apps.abrir(this, destino);
+        }
+        botonEligiendo = null;
+    }
+
+    // ---------- Ajustes y primera vez ----------
+
+    private void menuAjustes() {
+        String[] op = {"Cambiar mi nombre", "Permiso para ver lo que suena", "Adaptador OBD2",
+                "Elegir pantalla de inicio (volver a la de fábrica)", "Ajustes de Android"};
+        new AlertDialog.Builder(this)
+                .setTitle("Inicio Auto")
+                .setItems(op, (d, w) -> {
+                    switch (w) {
+                        case 0: pedirNombre(); break;
+                        case 1: pedirAccesoMusica(); break;
+                        case 2: elegirAdaptador(); break;
+                        case 3:
+                            if (!Apps.lanzar(this, new Intent(Settings.ACTION_HOME_SETTINGS)))
+                                Apps.lanzar(this, new Intent(Settings.ACTION_SETTINGS));
+                            break;
+                        default: Apps.lanzar(this, new Intent(Settings.ACTION_SETTINGS));
+                    }
+                })
+                .show();
+    }
+
+    private void pedirNombre() {
+        final EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        et.setText(prefs.nombre());
+        et.setSingleLine(true);
+        FrameLayout marco = new FrameLayout(this);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        marco.setPadding(pad, pad / 2, pad, 0);
+        marco.addView(et);
+        new AlertDialog.Builder(this)
+                .setTitle("¿Cómo te llamas?")
+                .setView(marco)
+                .setPositiveButton("Guardar", (d, w) -> {
+                    prefs.nombre(et.getText().toString().trim());
+                    ultimoMinuto = -1;
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void primeraVez() {
+        if (prefs.pidioPermisos()) return;
+        prefs.pidioPermisos(true);
+        if (prefs.nombre().isEmpty()) prefs.nombre("Juan");
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION}, PEDIR_PERMISOS);
+        } else if (!musica.tienePermiso()) {
+            pedirAccesoMusica();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == PEDIR_PERMISOS) {
+            clima.actualizar(this, true);
+            if (!musica.tienePermiso()) pedirAccesoMusica();
+        }
+    }
+}

@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.juan.reproductor'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.juan.reproductor'
+        minSdk 23
+        // El reproductor tiene Android 9 real (API 28).
+        targetSdk 28
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Clave fija para que cada APK nuevo se instale encima del anterior.
+        fija {
+            storeFile file('inicioauto.keystore')
+            storePassword 'inicioauto'
+            keyAlias 'inicioauto'
+            keyPassword 'inicioauto'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.fija
+        }
+        debug {
+            signingConfig signingConfigs.fija
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
