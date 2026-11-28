@@ -29,6 +29,9 @@ final class Prefs {
     boolean autoBt() { return sp.getBoolean("auto_bt", true); }
     void autoBt(boolean v) { sp.edit().putBoolean("auto_bt", v).apply(); }
 
+    boolean modoLetra() { return sp.getBoolean("modo_letra", false); }
+    void modoLetra(boolean v) { sp.edit().putBoolean("modo_letra", v).apply(); }
+
     boolean pidioPermisos() { return sp.getBoolean("pidio_permisos", false); }
     void pidioPermisos(boolean v) { sp.edit().putBoolean("pidio_permisos", v).apply(); }
 

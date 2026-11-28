@@ -13,6 +13,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -36,7 +39,8 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente, Clima.Oyente {
+public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente, Clima.Oyente,
+        Letra.Oyente, Navegacion.Oyente {
     private static final Locale ES = new Locale("es");
     private static final int PEDIR_APP = 10;
     private static final int PEDIR_PERMISOS = 11;
@@ -63,6 +67,22 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
     private ProgressBar progreso;
     private View puntoObd;
     private int ultimoMinuto = -1;
+    private Letra letra;
+    private View panelLetra, filaCancion, contenidoHora, contenidoNav;
+    private TextView btnLetra, letraInfo, letraPrev, letraActual, letraSig;
+    private TextView navTitulo, navTexto, navSub, navHora;
+    private ImageView navFlecha;
+    private MapaView mapa;
+    private LocationManager lm;
+    private boolean siguiendoGps;
+    private final LocationListener oyenteGps = new LocationListener() {
+        @Override public void onLocationChanged(Location l) {
+            mapa.posicion(l.getLatitude(), l.getLongitude(), l.getBearing(), l.hasBearing() && l.getSpeed() > 1.5f);
+        }
+        @Override public void onStatusChanged(String p, int st, Bundle b) {}
+        @Override public void onProviderEnabled(String p) {}
+        @Override public void onProviderDisabled(String p) {}
+    };
     /** Ya se activó el canal de audio Bluetooth para la sesión actual. */
     private static boolean canalBtHecho;
     private boolean visible;
@@ -86,7 +106,8 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
                 if (c.get(Calendar.MINUTE) % 30 == 0) clima.actualizar(MainActivity.this, false);
             }
             pintarProgreso();
-            h.postDelayed(this, 1000);
+            pintarLetra();
+            h.postDelayed(this, 300);
         }
     };
 
@@ -122,6 +143,32 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         motor = findViewById(R.id.motor);
         bateria = findViewById(R.id.bateria);
         rpm = findViewById(R.id.rpm);
+        panelLetra = findViewById(R.id.panel_letra);
+        filaCancion = findViewById(R.id.fila_cancion);
+        btnLetra = findViewById(R.id.btn_letra);
+        letraInfo = findViewById(R.id.letra_info);
+        letraPrev = findViewById(R.id.letra_prev);
+        letraActual = findViewById(R.id.letra_actual);
+        letraSig = findViewById(R.id.letra_sig);
+        contenidoHora = findViewById(R.id.contenido_hora);
+        contenidoNav = findViewById(R.id.contenido_nav);
+        navTitulo = findViewById(R.id.nav_titulo);
+        navTexto = findViewById(R.id.nav_texto);
+        navSub = findViewById(R.id.nav_sub);
+        navHora = findViewById(R.id.nav_hora);
+        navFlecha = findViewById(R.id.nav_flecha);
+        mapa = findViewById(R.id.mapa);
+        findViewById(R.id.tarjeta_hora).setClipToOutline(true);
+        lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        letra = new Letra(this);
+        btnLetra.setOnClickListener(v -> {
+            prefs.modoLetra(!prefs.modoLetra());
+            aplicarModoLetra();
+        });
+        findViewById(R.id.tarjeta_hora).setOnClickListener(v -> {
+            if (Navegacion.activa) Apps.abrir(this, Navegacion.paquete);
+        });
+        aplicarModoLetra();
 
         reproducir.setOnClickListener(v -> {
             if (musica.hay()) musica.playPausa(); else abrirMusica();
@@ -146,7 +193,9 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         ultimoMinuto = -1;
         visible = true;
         h.post(tic);
+        Navegacion.oyente = this;
         musica.iniciar();
+        navegacion();
         clima.actualizar(this, false);
         obd.iniciar();
     }
@@ -156,9 +205,23 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         super.onPause();
         visible = false;
         h.removeCallbacks(tic);
+        Navegacion.oyente = null;
         musica.detener();
         obd.detener();
+        seguirGps(false);
         puntoObd.setVisibility(View.GONE);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mapa.cerrar();
+    }
+
+    @Override
+    public void onTrimMemory(int nivel) {
+        super.onTrimMemory(nivel);
+        if (nivel >= TRIM_MEMORY_BACKGROUND) mapa.liberar();
     }
 
     @Override
@@ -177,6 +240,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         String s = hh < 6 ? "Buenas noches" : hh < 12 ? "Buenos días" : hh < 20 ? "Buenas tardes" : "Buenas noches";
         String n = prefs.nombre();
         saludo.setText(n.isEmpty() ? s : s + ", " + n);
+        navHora.setText(hora.getText());
     }
 
     // ---------- Clima ----------
@@ -210,6 +274,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
             return;
         }
         if (!musica.hay()) {
+            letra.cancion(null, null, 0);
             titulo.setText("Nada sonando");
             artista.setText("Toca aquí para abrir la música");
             fuente.setText("");
@@ -225,6 +290,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         titulo.setText(t == null || t.isEmpty() ? "Sin título" : t);
         artista.setText(a == null ? "" : a);
         fuente.setText(Apps.nombreDe(this, musica.paquete()));
+        letra.cancion(t, a, musica.duracion());
         mostrarPortada(musica.portada());
         reproducir.setImageResource(musica.sonando() ? R.drawable.ic_pause : R.drawable.ic_play);
         pintarProgreso();
@@ -293,13 +359,119 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         new AlertDialog.Builder(this)
                 .setTitle("Ver lo que suena")
                 .setMessage("Para mostrar la canción y controlar la música, Android pide que actives "
-                        + "\"Inicio Auto\" en Acceso a notificaciones. Solo se usa para la música.")
+                        + "\"Inicio Auto\" en Acceso a notificaciones. Solo se usa para la música y para ver los giros de Waze o Maps.")
                 .setPositiveButton("Abrir ajustes", (d, w) -> {
                     if (!Apps.lanzar(this, new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")))
                         Apps.lanzar(this, new Intent(Settings.ACTION_SETTINGS));
                 })
                 .setNegativeButton("Ahora no", null)
                 .show();
+    }
+
+    // ---------- Letra ----------
+
+    private void aplicarModoLetra() {
+        boolean on = prefs.modoLetra();
+        panelLetra.setVisibility(on ? View.VISIBLE : View.GONE);
+        filaCancion.setVisibility(on ? View.GONE : View.VISIBLE);
+        btnLetra.setBackgroundResource(on ? R.drawable.fondo_boton_acento : R.drawable.fondo_boton);
+        btnLetra.setTextColor(getColor(on ? R.color.fondo : R.color.texto));
+        pintarLetra();
+    }
+
+    @Override
+    public void letraLista() { pintarLetra(); }
+
+    private void pintarLetra() {
+        if (!prefs.modoLetra() || letra == null) return;
+        if (musica == null || !musica.hay()) {
+            letraInfo.setText("");
+            letraPrev.setText("");
+            letraActual.setText(musica != null && musica.tienePermiso() ? "Pon una canción para ver la letra" : "Toca aquí para dar permiso");
+            letraSig.setText("");
+            return;
+        }
+        String t = musica.titulo(), a = musica.artista();
+        letraInfo.setText((t == null ? "" : t) + (a == null || a.isEmpty() ? "" : "  ·  " + a));
+        switch (letra.estado) {
+            case Letra.BUSCANDO: fijarLetra("", "Buscando letra…", ""); break;
+            case Letra.SIN_INTERNET: fijarLetra("", "Sin internet para buscar la letra", ""); break;
+            case Letra.NO_HAY:
+                fijarLetra("", letra.texto.isEmpty() ? "No encontré la letra de esta canción" : letra.texto, "");
+                break;
+            case Letra.LISTA: {
+                int i = letra.indice(musica.posicion() + 350);
+                fijarLetra(linea(i - 1), i < 0 ? "· · ·" : linea(i), linea(i + 1));
+                break;
+            }
+            case Letra.SIN_SINCRONIZAR: {
+                // Sin tiempos: se avanza según lo que lleva la canción.
+                String[] ls = letra.texto.split("\n");
+                List<String> no = new ArrayList<>();
+                for (String l : ls) if (!l.trim().isEmpty()) no.add(l.trim());
+                long d = musica.duracion();
+                int i = d > 0 && !no.isEmpty() ? (int) Math.min(no.size() - 1, musica.posicion() * no.size() / d) : 0;
+                fijarLetra(i > 0 ? no.get(i - 1) : "", no.isEmpty() ? "" : no.get(i), i + 1 < no.size() ? no.get(i + 1) : "");
+                break;
+            }
+        }
+    }
+
+    private String linea(int i) {
+        if (i < 0 || i >= letra.lineas.size()) return "";
+        String l = letra.lineas.get(i);
+        return l.isEmpty() ? "· · ·" : l;
+    }
+
+    private void fijarLetra(String a, String b, String c) {
+        if (!a.contentEquals(letraPrev.getText())) letraPrev.setText(a);
+        if (!b.contentEquals(letraActual.getText())) letraActual.setText(b);
+        if (!c.contentEquals(letraSig.getText())) letraSig.setText(c);
+    }
+
+    // ---------- Navegación ----------
+
+    @Override
+    public void navegacion() {
+        boolean on = Navegacion.activa;
+        contenidoNav.setVisibility(on ? View.VISIBLE : View.GONE);
+        contenidoHora.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) {
+            navTitulo.setText(Navegacion.titulo);
+            navTexto.setText(Navegacion.texto);
+            navTexto.setVisibility(Navegacion.texto == null || Navegacion.texto.isEmpty() ? View.GONE : View.VISIBLE);
+            String sub = Navegacion.sub;
+            navSub.setText(sub == null || sub.isEmpty() ? Apps.nombreDe(this, Navegacion.paquete) : sub);
+            navHora.setText(hora.getText());
+            if (Navegacion.flecha != null) {
+                navFlecha.setImageTintList(null);
+                navFlecha.setImageBitmap(Navegacion.flecha);
+            } else {
+                navFlecha.setImageResource(R.drawable.ic_nav);
+                navFlecha.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.acento)));
+            }
+        }
+        seguirGps(on && visible);
+    }
+
+    private void seguirGps(boolean on) {
+        if (lm == null || on == siguiendoGps) return;
+        if (on) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+            try {
+                Location ult = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                if (ult == null) ult = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                if (ult != null) oyenteGps.onLocationChanged(ult);
+                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 2, oyenteGps);
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000, 10, oyenteGps);
+                siguiendoGps = true;
+            } catch (SecurityException | IllegalArgumentException ignored) {}
+        } else {
+            lm.removeUpdates(oyenteGps);
+            siguiendoGps = false;
+        }
     }
 
     // ---------- OBD2 ----------

@@ -9,6 +9,8 @@ Pantalla de inicio (launcher) ligera para el reproductor Android del carro
 - Lo que suena en cualquier app (Spotify, YouTube Music, música Bluetooth…), con portada y botones grandes.
 - Datos del carro por OBD2 con un adaptador ELM327 Bluetooth: velocidad, consumo, temperatura del motor, batería y RPM.
 - Botones grandes: Navegar, Música, Radio, Teléfono, CarPlay/Android Auto, OBD2 y Apps.
+- **Letra sincronizada** de lo que suena (LRCLIB), con el botón "Letra" de la tarjeta de música.
+- **Navegación en el inicio:** al navegar con Waze o Google Maps en el reproductor, la tarjeta de la hora muestra un mapa oscuro (OpenStreetMap) con el próximo giro y la llegada. Toca la tarjeta para volver al mapa de la app.
 - Cajón con todas las apps.
 - **Limpieza:** te dice qué apps sobran y te lleva a desactivarlas, cierra apps de fondo y quita animaciones. Se abre con el engranaje del cajón de Apps o manteniendo pulsada la hora.
 
