@@ -25,6 +25,10 @@ final class Prefs {
     String boton(String clave) { return sp.getString("boton_" + clave, ""); }
     void boton(String clave, String v) { sp.edit().putString("boton_" + clave, v).apply(); }
 
+    /** Abrir solo la app de música BT de fábrica para activar el sonido. */
+    boolean autoBt() { return sp.getBoolean("auto_bt", true); }
+    void autoBt(boolean v) { sp.edit().putBoolean("auto_bt", v).apply(); }
+
     boolean pidioPermisos() { return sp.getBoolean("pidio_permisos", false); }
     void pidioPermisos(boolean v) { sp.edit().putBoolean("pidio_permisos", v).apply(); }
 

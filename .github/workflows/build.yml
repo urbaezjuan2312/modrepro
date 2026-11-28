@@ -28,6 +28,6 @@ jobs:
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
+          tag_name: v1.2.${{ github.run_number }}
           name: Inicio Auto ${{ github.run_number }}
           files: InicioAuto.apk

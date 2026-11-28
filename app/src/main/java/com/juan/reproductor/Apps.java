@@ -61,6 +61,45 @@ final class Apps {
         return null;
     }
 
+    /** ¿Es una sesión de música que llega por Bluetooth (A2DP)? */
+    static boolean esBluetooth(String paquete) {
+        if (paquete == null) return false;
+        String p = paquete.toLowerCase(Locale.ROOT);
+        return p.contains("bluetooth") || p.contains(".bt") || p.contains("bt.") || p.contains("btmusic") || p.contains("a2dp");
+    }
+
+    /**
+     * Busca la app de música Bluetooth de fábrica del reproductor. En muchos
+     * reproductores el audio Bluetooth solo sale por los parlantes cuando esa
+     * app está abierta, porque es la que cambia el canal de audio.
+     * Devuelve "paquete/actividad" o null.
+     */
+    static String buscarMusicaBt(Context c) {
+        PackageManager pm = c.getPackageManager();
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> lista = pm.queryIntentActivities(i, 0);
+        String mejor = null;
+        int puntos = 0;
+        for (ResolveInfo r : lista) {
+            String p = r.activityInfo.packageName.toLowerCase(Locale.ROOT);
+            if (p.equals(c.getPackageName()) || p.equals("com.android.settings")) continue;
+            String a = r.activityInfo.name.toLowerCase(Locale.ROOT);
+            String l = String.valueOf(r.loadLabel(pm)).toLowerCase(Locale.ROOT);
+            boolean btEnNombre = l.contains("bt") || l.contains("bluetooth") || l.contains("蓝牙");
+            boolean musicaEnNombre = l.contains("music") || l.contains("músic") || l.contains("musica")
+                    || l.contains("audio") || l.contains("音乐") || l.contains("a2dp") || l.contains("media");
+            int n = 0;
+            if (btEnNombre && musicaEnNombre) n = 4;
+            else if (a.contains("a2dp") || a.contains("btmusic") || a.contains("bluetoothmusic") || a.contains("btaudio")) n = 3;
+            else if ((p.contains("bt") || p.contains("bluetooth")) && (a.contains("music") || a.contains("audio") || a.contains("media"))) n = 2;
+            if (n > puntos) {
+                puntos = n;
+                mejor = r.activityInfo.packageName + "/" + r.activityInfo.name;
+            }
+        }
+        return mejor;
+    }
+
     /** Abre "paquete" o "paquete/actividad". */
     static boolean abrir(Context c, String destino) {
         if (destino == null || destino.isEmpty()) return false;

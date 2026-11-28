@@ -63,6 +63,17 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
     private ProgressBar progreso;
     private View puntoObd;
     private int ultimoMinuto = -1;
+    /** Ya se activó el canal de audio Bluetooth para la sesión actual. */
+    private static boolean canalBtHecho;
+    private boolean visible;
+    private final Runnable volverInicio = new Runnable() {
+        @Override
+        public void run() {
+            Intent i = new Intent(MainActivity.this, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            Apps.lanzar(MainActivity.this, i);
+        }
+    };
 
     private final Runnable tic = new Runnable() {
         @Override
@@ -133,6 +144,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
     protected void onResume() {
         super.onResume();
         ultimoMinuto = -1;
+        visible = true;
         h.post(tic);
         musica.iniciar();
         clima.actualizar(this, false);
@@ -142,6 +154,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
     @Override
     protected void onPause() {
         super.onPause();
+        visible = false;
         h.removeCallbacks(tic);
         musica.detener();
         obd.detener();
@@ -215,6 +228,27 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
         mostrarPortada(musica.portada());
         reproducir.setImageResource(musica.sonando() ? R.drawable.ic_pause : R.drawable.ic_play);
         pintarProgreso();
+        revisarCanalBt();
+    }
+
+    /**
+     * Si suena música por Bluetooth, abre un momento la app de música BT de
+     * fábrica (es la que pasa el audio a los parlantes) y vuelve al inicio.
+     */
+    private void revisarCanalBt() {
+        boolean bt = Apps.esBluetooth(musica.paquete());
+        if (!bt) { canalBtHecho = false; return; }
+        if (canalBtHecho || !musica.sonando() || !prefs.autoBt() || !visible) return;
+        String destino = destinoMusicaBt();
+        if (destino == null) return;
+        canalBtHecho = true;
+        if (Apps.abrir(this, destino)) h.postDelayed(volverInicio, 1800);
+    }
+
+    private String destinoMusicaBt() {
+        String d = prefs.boton("musica_bt");
+        if (!d.isEmpty()) return d;
+        return Apps.buscarMusicaBt(this);
     }
 
     private void mostrarPortada(Bitmap bm) {
@@ -250,6 +284,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
     }
 
     private void abrirMusica() {
+        if (musica.hay() && Apps.esBluetooth(musica.paquete()) && Apps.abrir(this, destinoMusicaBt())) return;
         if (musica.hay() && Apps.abrir(this, musica.paquete())) return;
         pulsar("musica");
     }
@@ -390,6 +425,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
                 if (p == null && Apps.abrirMapa(this)) return;
                 break;
             case "musica":
+                if (Apps.abrir(this, destinoMusicaBt())) return;
                 p = Apps.primeraInstalada(this, Apps.MUSICA);
                 if (p == null) p = Apps.buscarPorPista(this, Apps.PISTAS_MUSICA);
                 if (p == null && Apps.abrirMusicaGenerica(this)) return;
@@ -415,7 +451,7 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
 
     private void elegirApp(String clave, boolean cambiar) {
         botonEligiendo = clave;
-        String texto = clave;
+        String texto = clave.equals("musica_bt") ? "Música Bluetooth" : clave;
         for (String[] b : BOTONES) if (b[0].equals(clave)) texto = b[1];
         if (!cambiar) Apps.aviso(this, "No encontré una app para \"" + texto + "\". Elige cuál abre este botón.");
         Intent i = new Intent(this, AppsActivity.class)
@@ -440,6 +476,8 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
 
     private void menuAjustes() {
         String[] op = {"Limpieza: acelerar el reproductor", "Cambiar mi nombre", "Permiso para ver lo que suena", "Adaptador OBD2",
+                "Música Bluetooth: elegir la app de fábrica",
+                prefs.autoBt() ? "Música Bluetooth: no activar el sonido sola" : "Música Bluetooth: activar el sonido sola",
                 "Elegir pantalla de inicio (volver a la de fábrica)", "Ajustes de Android"};
         new AlertDialog.Builder(this)
                 .setTitle("Inicio Auto")
@@ -449,7 +487,12 @@ public class MainActivity extends Activity implements Musica.Oyente, Obd.Oyente,
                         case 1: pedirNombre(); break;
                         case 2: pedirAccesoMusica(); break;
                         case 3: elegirAdaptador(); break;
-                        case 4:
+                        case 4: elegirApp("musica_bt", true); break;
+                        case 5:
+                            prefs.autoBt(!prefs.autoBt());
+                            Apps.aviso(this, prefs.autoBt() ? "Activado" : "Desactivado");
+                            break;
+                        case 6:
                             if (!Apps.lanzar(this, new Intent(Settings.ACTION_HOME_SETTINGS)))
                                 Apps.lanzar(this, new Intent(Settings.ACTION_SETTINGS));
                             break;
